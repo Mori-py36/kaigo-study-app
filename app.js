@@ -34,7 +34,7 @@
   const SEC_PER_Q = 105;
 
   const TERMS = window.KAIGO_TERMS || [];
-  const QUESTIONS = window.KAIGO_QUESTIONS || [];
+  const QUESTIONS = (window.KAIGO_QUESTIONS || []).concat(window.KAIGO_QUESTIONS_MORE || [], window.KAIGO_QUESTIONS_LAW || []);
   const subjById = {};
   SUBJECTS.forEach(function (s) { subjById[s.id] = s; });
 
@@ -557,7 +557,7 @@
   let quizSetup = null; // 出題前の設定
   let session = null;   // 解いている最中の状態
   let timerId = null;
-  const MODE_LABEL = { basic: '基礎問題', applied: '応用問題', review: '苦手復習', mock: '模擬試験', retry: 'やり直し', kakoP: '過去問', kakoE: '過去問（本番形式）' };
+  const MODE_LABEL = { basic: '基礎問題', applied: '応用問題', review: '苦手復習', mock: '模擬試験', retry: 'やり直し', kakoP: '過去問', kakoE: '過去問（本番形式）', law: '法改正・新制度' };
   // 答え合わせを最後にまとめて行うモード
   function isExamMode(m) { return m === 'mock' || m === 'kakoE'; }
   // 問題文の表示用：過去問は読み仮名 ｛ ｝ を小さく、改行もそのまま表示
@@ -567,6 +567,18 @@
     return s;
   }
   function plain(text) { return String(text).replace(/｛[^｝]*｝/g, ''); } // 読み上げ用に読み仮名を除く
+  // 正解かどうか（過去問には正答が2つある問題もある：q.alts）
+  function isCorrect(q, v) {
+    if (v === null || v === undefined) return false;
+    return q.alts ? q.alts.indexOf(v) >= 0 : v === q.a;
+  }
+  // 「正解：」の表示（過去問は番号つき、複数正答はすべて表示）
+  function correctLabel(q) {
+    const list = q.alts || [q.a];
+    return list.map(function (v) {
+      return (q.lv === 'kako' ? (v + 1) + '　' : '') + qHTML(q, answerLabel(q, v), false);
+    }).join('<br>') + (q.alts ? '<div class="muted" style="font-size:12px">※この問題は公式に複数の正答が認められています</div>' : '');
+  }
 
   function viewQuiz() {
     if (session) return session.finished ? viewResult() : viewQuestion();
@@ -580,7 +592,8 @@
         '<button class="menu-item" onclick="App.openSetup(\'applied\')"><span class="emoji">🌳</span><span class="title">応用問題</span><span class="desc">本番形式の5択・事例（' + na + '問）</span></button>' +
         '<button class="menu-item" onclick="App.startReview()"><span class="emoji">🔁</span><span class="title">苦手復習 ' + (rv ? '<span class="badge">' + rv + '</span>' : '') + '</span><span class="desc">まちがえた問題・再出題日が来た問題</span></button>' +
         '<button class="menu-item" onclick="App.openSetup(\'mock\')"><span class="emoji">⏱️</span><span class="title">模擬試験</span><span class="desc">時間を計ってパート別に判定</span></button>' +
-        '<button class="menu-item" style="grid-column:1/-1" onclick="App.openSetup(\'kako\')"><span class="emoji">📝</span><span class="title">過去問</span><span class="desc">本物の国家試験をアプリで解く（第38回・第37回 各125問）</span></button>' +
+        '<button class="menu-item" style="grid-column:1/-1" onclick="App.openSetup(\'kako\')"><span class="emoji">📝</span><span class="title">過去問</span><span class="desc">本物の国家試験をアプリで解く（第38回〜第36回 各125問）</span></button>' +
+        '<button class="menu-item" style="grid-column:1/-1" onclick="App.openSetup(\'law\')"><span class="emoji">📰</span><span class="title">法改正・新制度</span><span class="desc">最近の法改正や新しい制度の問題（' + QUESTIONS.filter(function (q) { return q.law; }).length + '問・2026年6月時点）</span></button>' +
       '</div>' +
       '<div class="card" style="margin-top:14px"><h2>💡 使い方のコツ</h2>' +
         '<div class="muted">まちがえた問題は翌日、正解した問題も1日後→3日後→7日後…と、忘れかけた頃に「苦手復習」へ自動で戻ってきます。毎日少しずつ復習を片付けるのが合格への近道です。</div></div>'
@@ -605,13 +618,13 @@
         '</div>'
       );
     }
-    const pool = QUESTIONS.filter(function (q) { return q.lv === m; });
+    const pool = QUESTIONS.filter(function (q) { return m === 'law' ? q.law : q.lv === m; });
     const opts = '<option value="all">すべての科目（' + pool.length + '問）</option>' + SUBJECTS.map(function (s) {
       const c = pool.filter(function (q) { return q.s === s.id; }).length;
       return c ? '<option value="' + s.id + '" ' + (quizSetup.subj === s.id ? 'selected' : '') + '>' + h(s.name) + '（' + c + '問）</option>' : '';
     }).join('');
     render(
-      '<div class="card"><h2>' + (m === 'basic' ? '🌱 基礎問題' : '🌳 応用問題') + '</h2>' +
+      '<div class="card"><h2>' + (m === 'basic' ? '🌱 基礎問題' : m === 'law' ? '📰 法改正・新制度' : '🌳 応用問題') + '</h2>' +
         '<label class="field">科目<select class="sel" onchange="App.setupSet(\'subj\',this.value)">' + opts + '</select></label>' +
         '<label class="field">問題数<div class="seg">' + [5, 10, 20, 'all'].map(function (c) {
           return '<button class="' + (quizSetup.n === c ? 'on' : '') + '" onclick="App.setupSet(\'n\',' + (c === 'all' ? '\'all\'' : c) + ')">' + (c === 'all' ? '全部' : c + '問') + '</button>';
@@ -635,7 +648,7 @@
         const it = { q: q, order: idx ? (q.lv === 'kako' ? idx : shuffle(idx)) : null, picked: null, ok: null };
         if (d && q.kako && d.picks[q.kako.n] !== undefined) {
           it.picked = d.picks[q.kako.n];
-          if (!isExamMode(mode)) it.ok = it.picked === q.a;
+          if (!isExamMode(mode)) it.ok = isCorrect(q, it.picked);
         }
         return it;
       }),
@@ -676,7 +689,7 @@
     } else {
       body = it.order.map(function (orig, i) {
         let cls = '';
-        if (showResult) { if (orig === q.a) cls = 'correct'; else if (it.picked === orig) cls = 'wrong'; }
+        if (showResult) { if (isCorrect(q, orig)) cls = 'correct'; else if (it.picked === orig) cls = 'wrong'; }
         else if (mock && it.picked === orig) cls = 'picked';
         return '<button class="choice ' + cls + '" ' + (showResult ? 'disabled' : '') + ' onclick="App.pick(' + orig + ')"><span class="num">' + (i + 1) + '</span><span>' + qHTML(q, q.c[orig], false) + '</span></button>';
       }).join('');
@@ -685,7 +698,7 @@
     if (showResult) {
       after = '<div class="feedback ' + (it.ok ? 'ok' : 'ng') + '">' +
         '<div class="head">' + (it.ok ? '⭕ 正解！' : '❌ 不正解') + '</div>' +
-        (it.ok ? '' : '<div style="margin-bottom:6px"><b>正解：</b>' + (q.lv === 'kako' ? (q.a + 1) + '　' : '') + qHTML(q, answerLabel(q, q.a), false) + '</div>') +
+        (it.ok ? '' : '<div style="margin-bottom:6px"><b>正解：</b>' + correctLabel(q) + '</div>') +
         (q.ex
           ? (q.lv === 'kako' ? '<div class="muted" style="font-size:12px">解説（このアプリ独自のもので、試験センターとは関係ありません）</div>' : '') +
             '<div>' + linkify(q.ex) + '</div>' +
@@ -712,6 +725,8 @@
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
           '<span class="subj-tag">' + (q.kako ? '問題' + q.kako.n + '・' : '') + h(subjById[q.s].name) + (q.type === 'tf' ? '・〇×' : '') + '</span>' +
+          (q.law ? '<span class="law-tag">📰 ' + h(q.law) + '</span>' : '') +
+          '<span style="flex:1"></span>' +
           '<button class="icon-btn" aria-label="問題を読み上げ" onclick="App.speakQ()">🔊</button>' +
         '</div>' +
         (q.caseObj ? '<details class="case" open><summary>' + h(q.caseObj.title || '事例') + '</summary><div>' + qHTML(q, q.caseObj.text, true) + '</div></details>' : '') +
@@ -739,7 +754,7 @@
       // 模擬試験は最後にまとめて記録（未回答は不正解扱い）
       const parts = { A: [0, 0], B: [0, 0], C: [0, 0] };
       ss.items.forEach(function (it) {
-        it.ok = it.picked !== null && it.picked === it.q.a;
+        it.ok = it.picked !== null && isCorrect(it.q, it.picked);
         recordAnswer(it.q.id, it.ok);
         const p = subjById[it.q.s].part;
         parts[p][1]++; if (it.ok) parts[p][0]++;
@@ -754,7 +769,7 @@
       if (ss.mode === 'kakoE') {
         // 本番形式は最後にまとめて記録（未回答は不正解扱い）
         ss.items.forEach(function (it) {
-          it.ok = it.picked !== null && it.picked === it.q.a;
+          it.ok = it.picked !== null && isCorrect(it.q, it.picked);
           if (it.picked !== null) recordAnswer(it.q.id, it.ok);
         });
       } else {
@@ -796,7 +811,7 @@
     const wrongHTML = wrong.length ? '<div class="card"><h2>まちがえた問題（' + wrong.length + '問）</h2>' + wrong.map(function (it) {
       const q = it.q, num = function (v) { return q.lv === 'kako' && v !== null ? (v + 1) + '　' : ''; };
       return '<details class="review-item"><summary style="cursor:pointer">' + (q.kako ? '<b>問題' + q.kako.n + '</b>　' : '') + qHTML(q, q.q, true) + '</summary>' +
-        '<div style="margin-top:6px"><b>あなたの答え：</b>' + num(it.picked) + qHTML(q, answerLabel(q, it.picked), false) + '<br><b>正解：</b>' + num(q.a) + qHTML(q, answerLabel(q, q.a), false) + '</div>' +
+        '<div style="margin-top:6px"><b>あなたの答え：</b>' + num(it.picked) + qHTML(q, answerLabel(q, it.picked), false) + '<br><b>正解：</b>' + correctLabel(q) + '</div>' +
         (q.ex ? '<div class="muted" style="margin-top:4px">' + linkify(q.ex) + '</div>' : '') + '</details>';
     }).join('') + '</div>' : '';
     render(
@@ -840,6 +855,7 @@
       const o = {
         id: id, s: subjOfNo(ex, q.n), lv: 'kako', type: 'choice', q: q.t, c: q.c, a: ex.ans[q.n - 1] - 1,
         ex: KAKO_EX[id] || '', kako: { exam: ex.id, n: q.n }, caseObj: q.case ? caseById[q.case] : null, fig: !!q.fig, note: q.note || '',
+        alts: ex.multi && ex.multi[q.n] ? ex.multi[q.n].map(function (x) { return x - 1; }) : null,
         src: '出典：' + examName(ex) + '介護福祉士国家試験 問題' + q.n + '（公益財団法人 社会福祉振興・試験センター）'
       };
       KQ_BY_ID[id] = o;
@@ -1138,7 +1154,7 @@
       const st = quizSetup;
       let pool;
       if (st.mode === 'mock') pool = QUESTIONS.filter(function (q) { return q.type === 'choice'; });
-      else pool = QUESTIONS.filter(function (q) { return q.lv === st.mode && (st.subj === 'all' || q.s === st.subj); });
+      else pool = QUESTIONS.filter(function (q) { return (st.mode === 'law' ? q.law : q.lv === st.mode) && (st.subj === 'all' || q.s === st.subj); });
       if (!pool.length) { toast('問題がありません'); return; }
       let qs = shuffle(pool).slice(0, st.n === 'all' ? pool.length : st.n);
       if (st.mode === 'mock') {
@@ -1180,7 +1196,7 @@
       }
       if (it.picked !== null) return;
       it.picked = v;
-      it.ok = v === it.q.a;
+      it.ok = isCorrect(it.q, v);
       recordAnswer(it.q.id, it.ok);
       persistKako();
       viewQuestion();

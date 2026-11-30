@@ -216,6 +216,9 @@ table.simple td, table.simple th { padding: 6px 4px; border-bottom: 1px solid va
 /* ===== 問題の根拠・引用元 ===== */
 .src { font-size: 11px; color: var(--sub); margin: 2px 0 10px; line-height: 1.5; }
 
+/* ===== 法改正の目印 ===== */
+.law-tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--yellow-soft); color: #9a6a00; white-space: nowrap; }
+
 /* ===== 過去問 ===== */
 .case { background: var(--bg); border-radius: 10px; padding: 10px 12px; margin: 10px 0 12px; font-size: 14px; }
 .case summary { font-weight: 800; color: var(--primary); cursor: pointer; }
