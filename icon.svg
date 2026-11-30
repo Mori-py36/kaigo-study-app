@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#2a8c82"/>
+  <!-- 開いたノート -->
+  <path d="M96 150c56-22 110-22 160 8v222c-50-30-104-30-160-8z" fill="#ffffff"/>
+  <path d="M416 150c-56-22-110-22-160 8v222c50-30 104-30 160-8z" fill="#e8f5f3"/>
+  <!-- ハート -->
+  <path d="M256 128c-14-26-58-26-58 8 0 26 34 46 58 66 24-20 58-40 58-66 0-34-44-34-58-8z" fill="#f2a65a"/>
+  <!-- チェック -->
+  <path d="M300 286l26 26 50-56" fill="none" stroke="#2a8c82" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
